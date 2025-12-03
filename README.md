@@ -1,309 +1,277 @@
-# Project Management Tool with Real-Time Updates
+# Project Management Tool
 
-A comprehensive web application for team task management built with Python Flask backend and modern frontend technologies. Features include user authentication, task CRUD operations, real-time updates via WebSockets, background job processing, and external API integration capabilities.
+Hệ thống quản lý dự án và nhiệm vụ với cập nhật thời gian thực, được xây dựng bằng Python Flask (backend) và HTML/CSS/JavaScript (frontend).
 
-## Features
+## 📌 Tính Năng Chính
 
-### Core Features
-- **User Authentication**: Secure registration and login system with Flask-Login
-- **Task Management (CRUD)**: Create, read, update, and delete tasks with full validation
-- **Project Management**: Organize tasks into projects
-- **Status Tracking**: Track task status (To Do, In Progress, Review, Done)
-- **Priority Levels**: Assign priority levels (Low, Medium, High, Urgent)
-- **Due Dates**: Set and track task due dates with visual indicators
-- **Real-Time Updates**: WebSocket-based real-time notifications using Flask-SocketIO
-- **Notification System**: In-app notifications for task changes and assignments
+### 1. Xác Thực Người Dùng
+- Đăng ký tài khoản mới
+- Đăng nhập/Đăng xuất
+- Quản lý profile người dùng
 
-### Advanced Features
-- **Background Jobs**: Celery integration for asynchronous task processing
-- **Scheduled Tasks**: Automatic checking of tasks due soon
-- **External API Integration**: Framework for email notifications and calendar integration
-- **RESTful API**: Clean REST API design following best practices
-- **ORM**: SQLAlchemy for database operations (Active Record pattern)
-- **Responsive UI**: Bootstrap 5 for modern, mobile-friendly interface
+### 2. Quản Lý Dự Án
+- Tạo, chỉnh sửa, xóa dự án
+- Trạng thái dự án: **Public** (công khai) hoặc **Private** (riêng tư)
+- Phân quyền thành viên: **Admin** (cao nhất), **Lead** (trưởng dự án), **Member** (thành viên)
+- Mời/loại bỏ thành viên tham gia dự án
+- **Thanh tiến độ dự án**: Hiển thị % hoàn thành, % đang tiến hành, % chưa làm (cập nhật real-time)
 
-## Technology Stack
+### 3. Quản Lý Nhiệm Vụ (Tasks)
+- CRUD đầy đủ cho tasks
+- Mỗi task phải thuộc về một dự án
+- Trạng thái: To Do, In Progress, Review, Done
+- Mức độ ưu tiên: Low, Medium, High, Urgent
+- Ngày hết hạn (Due Date)
+- Gán nhiều người thực hiện (multi-assignee)
+- **Kanban Board**: Kéo thả tasks giữa các cột, cập nhật real-time
 
-### Backend
-- **Flask**: Web framework
-- **SQLAlchemy**: ORM for database operations
-- **Flask-Login**: User session management
-- **Flask-SocketIO**: WebSocket support for real-time updates
-- **Celery**: Distributed task queue for background jobs
-- **Redis**: Message broker for Celery
-- **Flask-CORS**: Cross-origin resource sharing
+### 4. Giao Diện Kanban Board
+- 3 cột: To Do, In Progress, Done
+- Drag & drop tasks giữa các cột
+- Auto-save khi di chuyển task
+- Hiển thị thông tin task: Title, Priority, Due Date, Assignees
+- Click vào task để xem/chỉnh sửa chi tiết
 
-### Frontend
-- **HTML5/CSS3**: Modern web standards
-- **Bootstrap 5**: Responsive UI framework
-- **JavaScript (ES6+)**: Client-side logic
-- **Socket.IO Client**: Real-time WebSocket communication
+### 5. Trang My Tasks
+- Xem tất cả tasks được gán cho bạn
+- Bộ lọc: Overdue, Due Today, Due Soon, Completed
+- Tự động nhóm theo due date
 
-## Project Structure
+### 6. Hệ Thống Thông Báo (Notifications)
+- Thông báo real-time qua WebSocket
+- Thông báo khi dự án thay đổi → gửi đến **tất cả thành viên** dự án
+- Thông báo khi task thay đổi → gửi đến **tất cả thành viên được tag** trong task
+- Notification center với đánh dấu đã đọc
+
+### 7. Activity Log (Nhật Ký Hoạt Động)
+- Ghi lại tất cả thay đổi: tạo task, cập nhật task, thay đổi status, gán người, v.v.
+- Hiển thị trong Task Detail Modal
+
+### 8. Dashboard
+- Thống kê tổng quan: Total Tasks, In Progress, Completed, Due Soon
+- Thống kê theo dự án và theo người dùng
+
+### 9. Real-Time Updates
+- Cập nhật thời gian thực qua WebSocket (Flask-SocketIO)
+- Tự động cập nhật khi có thay đổi từ người dùng khác
+- Thanh tiến độ dự án cập nhật real-time khi task thay đổi
+
+## 📁 Cấu Trúc Thư Mục
 
 ```
 projectms/
 ├── backend/
-│   ├── app.py                 # Main Flask application
-│   ├── models.py              # SQLAlchemy models (User, Task, Project, Notification)
-│   ├── routes.py              # RESTful API routes
-│   ├── auth.py                # Authentication routes
-│   ├── socketio_handlers.py   # WebSocket event handlers
-│   ├── tasks.py               # Celery background tasks
-│   ├── config.py              # Configuration management
-│   └── requirements.txt       # Python dependencies
+│   ├── app.py                    # Main Flask application
+│   ├── models.py                 # SQLAlchemy models (User, Project, Task, Notification, ProjectMember, TaskAssignee, ActivityLog)
+│   ├── routes.py                 # RESTful API routes (tasks, projects, notifications)
+│   ├── auth.py                   # Authentication routes (register, login, logout)
+│   ├── socketio_handlers.py      # WebSocket event handlers (real-time updates)
+│   ├── tasks.py                  # Celery background tasks
+│   ├── config.py                 # Configuration (database, CORS, Celery)
+│   ├── migrate_db.py             # Database migration script v1
+│   ├── migrate_db_v2.py          # Database migration script v2 (visibility, roles)
+│   ├── requirements.txt          # Python dependencies
+│   └── instance/
+│       └── projectms.db          # SQLite database (tự động tạo)
+│
 ├── frontend/
-│   ├── index.html             # Main HTML file
-│   ├── app.js                 # JavaScript application logic
-│   └── styles.css             # Custom CSS styles
-└── README.md                  # This file
+│   ├── index.html                # Main HTML file (tất cả UI)
+│   ├── app.js                    # JavaScript logic (API calls, WebSocket, UI interactions)
+│   └── styles.css                # Custom CSS styles
+│
+└── README.md                     # File này
 ```
 
-## Installation & Setup
+## 🛠️ Hướng Dẫn Cài Đặt và Chạy
 
-### Prerequisites
-- Python 3.8 or higher
-- Redis server (for Celery)
+### Yêu Cầu Hệ Thống
+- Python 3.8 trở lên
 - pip (Python package manager)
+- Redis (cho Celery - tùy chọn, chỉ cần nếu dùng background jobs)
 
-### Step 1: Install Python Dependencies
+### Bước 1: Cài Đặt Python Dependencies
 
+#### Trên Ubuntu/Debian:
 ```bash
-cd backend
+# Cài đặt Python và pip (nếu chưa có)
+sudo apt-get update
+sudo apt-get install python3 python3-pip python3-venv
+
+# Tạo virtual environment
+cd ~/projectms/backend
+python3 -m venv venv
+
+# Kích hoạt virtual environment
+source venv/bin/activate
+
+# Cài đặt dependencies
 pip install -r requirements.txt
 ```
 
-### Step 2: Install and Start Redis
+#### Trên Windows:
+```powershell
+# Cài đặt Python từ https://www.python.org/downloads/
+# Đảm bảo chọn "Add Python to PATH" khi cài đặt
 
-**On Ubuntu/Debian:**
+# Mở Command Prompt hoặc PowerShell
+cd C:\path\to\projectms\backend
+
+# Tạo virtual environment
+python -m venv venv
+
+# Kích hoạt virtual environment
+venv\Scripts\activate
+
+# Cài đặt dependencies
+pip install -r requirements.txt
+```
+
+### Bước 2: Cài Đặt Redis
+
+#### Trên Ubuntu/Debian:
 ```bash
 sudo apt-get install redis-server
 sudo systemctl start redis
+sudo systemctl enable redis  # Tự động khởi động khi boot
 ```
 
-**On macOS:**
-```bash
-brew install redis
-brew services start redis
-```
+#### Trên Windows:
+1. Tải Redis từ: https://github.com/microsoftarchive/redis/releases
+2. Giải nén và chạy `redis-server.exe`
+3. Hoặc dùng WSL (Windows Subsystem for Linux) và cài đặt như Ubuntu
 
-**On Windows:**
-Download and install Redis from: https://redis.io/download
+### Bước 3: Chạy Migration Database (Nếu Cần)
 
-### Step 3: Configure Environment Variables (Optional)
-
-Create a `.env` file in the `backend` directory:
-
-```env
-SECRET_KEY=your-secret-key-here
-DATABASE_URL=sqlite:///projectms.db
-CELERY_BROKER_URL=redis://localhost:6379/0
-CELERY_RESULT_BACKEND=redis://localhost:6379/0
-
-# Optional: Email API configuration
-EMAIL_API_URL=https://api.emailservice.com/send
-EMAIL_API_KEY=your-email-api-key
-
-# Optional: Calendar API configuration
-CALENDAR_API_URL=https://api.calendar.com/events
-CALENDAR_API_KEY=your-calendar-api-key
-```
-
-### Step 4: Initialize Database
-
-The database will be automatically created when you first run the application.
-
-### Step 5: Start Celery Worker (for background jobs)
-
-Open a new terminal window:
+Nếu database đã tồn tại và cần cập nhật schema:
 
 ```bash
 cd backend
+python migrate_db_v2.py
+```
+
+### Bước 4: Chạy Ứng Dụng
+
+#### Trên Ubuntu/Debian:
+```bash
+# Terminal 1: Chạy Flask application
+cd ~/projectms/backend
+source venv/bin/activate
+python app.py
+
+# Terminal 2 (Tùy chọn): Chạy Celery worker (cho background jobs)
+cd ~/projectms/backend
+source venv/bin/activate
 celery -A tasks.celery worker --loglevel=info
-```
 
-### Step 6: Start Celery Beat (for scheduled tasks - optional)
-
-Open another terminal window:
-
-```bash
-cd backend
+# Terminal 3 (Tùy chọn): Chạy Celery beat (cho scheduled tasks)
+cd ~/projectms/backend
+source venv/bin/activate
 celery -A tasks.celery beat --loglevel=info
 ```
 
-### Step 7: Start Flask Application
-
-```bash
-cd backend
-python app.py
-```
-
-The application will be available at: `http://localhost:5000`
-
-## Usage
-
-### Getting Started
-
-1. **Register a New Account**: Click on "Register" tab and create an account
-2. **Login**: Use your credentials to login
-3. **Create a Project**: Navigate to "Projects" and create your first project
-4. **Create Tasks**: Go to "Tasks" and create tasks with due dates and priorities
-5. **Real-Time Updates**: Open the application in multiple browser windows to see real-time updates
-
-### API Endpoints
-
-#### Authentication
-- `POST /api/register` - Register new user
-- `POST /api/login` - User login
-- `POST /api/logout` - User logout
-- `GET /api/current_user` - Get current user info
-
-#### Tasks (CRUD)
-- `GET /api/tasks` - Get all tasks (with optional filters)
-- `POST /api/tasks` - Create new task
-- `GET /api/tasks/<id>` - Get specific task
-- `PUT /api/tasks/<id>` - Update task
-- `DELETE /api/tasks/<id>` - Delete task
-
-#### Projects
-- `GET /api/projects` - Get all projects
-- `POST /api/projects` - Create new project
-- `GET /api/projects/<id>` - Get specific project
-- `PUT /api/projects/<id>` - Update project
-- `DELETE /api/projects/<id>` - Delete project
-
-#### Notifications
-- `GET /api/notifications` - Get all notifications
-- `PUT /api/notifications/<id>/read` - Mark notification as read
-- `PUT /api/notifications/read-all` - Mark all as read
-
-### WebSocket Events
-
-#### Client → Server
-- `connect` - Connect to WebSocket server
-- `join_project` - Join a project room for updates
-- `leave_project` - Leave a project room
-
-#### Server → Client
-- `connected` - Connection confirmation
-- `task_update` - Real-time task updates
-- `notification` - New notification received
-
-## Framework Conventions Applied
-
-### Active Record Pattern
-- SQLAlchemy models follow Active Record pattern
-- Models contain business logic and database operations
-- Relationships defined using SQLAlchemy relationships
-
-### RESTful Routes
-- All API endpoints follow REST conventions
-- Proper HTTP methods (GET, POST, PUT, DELETE)
-- Resource-based URL structure
-- JSON request/response format
-
-### Code Organization
-- Blueprint-based route organization
-- Separation of concerns (models, routes, handlers)
-- Configuration management
-- Application factory pattern
-
-## Advanced Features Implementation
-
-### Background Jobs (Celery)
-- Asynchronous task notifications
-- Scheduled due date checking
-- Email notification processing
-- Calendar integration tasks
-
-### External API Integration
-- Email service integration framework
-- Calendar API integration framework
-- Configurable via environment variables
-- Graceful fallback when services not configured
-
-### Real-Time Updates
-- WebSocket connections per user
-- Room-based broadcasting for projects
-- Automatic reconnection handling
-- Real-time notification delivery
-
-## Development
-
-### Running in Development Mode
-
-```bash
-# Terminal 1: Flask app
-cd backend
+#### Trên Windows:
+```powershell
+# PowerShell 1: Chạy Flask application
+cd C:\path\to\projectms\backend
+venv\Scripts\activate
 python app.py
 
-# Terminal 2: Celery worker
-cd backend
+# PowerShell 2 (Tùy chọn): Chạy Celery worker
+cd C:\path\to\projectms\backend
+venv\Scripts\activate
 celery -A tasks.celery worker --loglevel=info
 
-# Terminal 3: Celery beat (optional, for scheduled tasks)
-cd backend
+# PowerShell 3 (Tùy chọn): Chạy Celery beat
+cd C:\path\to\projectms\backend
+venv\Scripts\activate
 celery -A tasks.celery beat --loglevel=info
 ```
 
-### Database Migrations
+### Bước 5: Truy Cập Ứng Dụng
 
-For production, consider using Flask-Migrate:
+Mở trình duyệt và truy cập:
+- **URL**: `http://localhost:5000`
+- **Frontend**: Tự động được serve từ Flask (static files)
 
+## 📝 Ghi Chú Quan Trọng
+
+1. **Database**: SQLite database sẽ tự động được tạo tại `backend/instance/projectms.db` khi lần đầu chạy ứng dụng.
+
+2. **Redis**: Chỉ cần thiết nếu bạn muốn sử dụng background jobs (Celery). Ứng dụng vẫn chạy được mà không cần Redis cho các tính năng cơ bản.
+
+3. **Port**: Mặc định ứng dụng chạy trên port 5000. Nếu port này đã được sử dụng, bạn có thể thay đổi trong `backend/app.py`.
+
+4. **CORS**: Ứng dụng đã được cấu hình CORS để cho phép frontend kết nối từ bất kỳ origin nào (development mode).
+
+## 🔧 Troubleshooting
+
+### Lỗi: "ModuleNotFoundError: No module named 'flask'"
+**Giải pháp**: Đảm bảo bạn đã kích hoạt virtual environment và cài đặt dependencies:
 ```bash
-pip install flask-migrate
-flask db init
-flask db migrate -m "Initial migration"
-flask db upgrade
+source venv/bin/activate  # Ubuntu
+venv\Scripts\activate     # Windows
+pip install -r requirements.txt
 ```
 
-## Production Deployment
-
-### Security Considerations
-1. Change `SECRET_KEY` in production
-2. Use environment variables for sensitive data
-3. Enable HTTPS
-4. Configure CORS properly
-5. Use a production WSGI server (e.g., Gunicorn)
-
-### Production Server Setup
-
+### Lỗi: "Database locked" hoặc "no such column"
+**Giải pháp**: Chạy migration script:
 ```bash
-pip install gunicorn
-gunicorn -w 4 -k eventlet -b 0.0.0.0:5000 app:app
+cd backend
+python migrate_db_v2.py
 ```
 
-### Environment Variables for Production
+### Lỗi: "Redis connection refused"
+**Giải pháp**: 
+- Kiểm tra Redis đang chạy: `redis-cli ping` (nên trả về PONG)
+- Hoặc tắt Celery nếu không cần background jobs
 
-```env
-FLASK_ENV=production
-SECRET_KEY=<strong-random-secret-key>
-DATABASE_URL=postgresql://user:password@localhost/projectms
-CELERY_BROKER_URL=redis://localhost:6379/0
-CELERY_RESULT_BACKEND=redis://localhost:6379/0
-```
+### Lỗi: "CORS header missing"
+**Giải pháp**: Đảm bảo backend đang chạy và frontend đang truy cập đúng URL `http://localhost:5000`
 
-## Troubleshooting
+## 📚 API Endpoints
 
-### Redis Connection Error
-- Ensure Redis is running: `redis-cli ping` (should return PONG)
-- Check Redis URL in configuration
+### Authentication
+- `POST /api/register` - Đăng ký
+- `POST /api/login` - Đăng nhập
+- `POST /api/logout` - Đăng xuất
+- `GET /api/current_user` - Lấy thông tin user hiện tại
 
-### WebSocket Connection Issues
-- Ensure Flask-SocketIO and eventlet are installed
-- Check CORS settings
-- Verify Socket.IO client version compatibility
+### Projects
+- `GET /api/projects` - Lấy danh sách dự án
+- `POST /api/projects` - Tạo dự án mới
+- `GET /api/projects/:id` - Lấy chi tiết dự án
+- `PUT /api/projects/:id` - Cập nhật dự án
+- `DELETE /api/projects/:id` - Xóa dự án
+- `GET /api/projects/:id/tasks` - Lấy tasks của dự án
+- `GET /api/projects/:id/stats` - Lấy thống kê dự án
+- `GET /api/projects/:id/members` - Lấy danh sách thành viên
+- `POST /api/projects/:id/members` - Mời thành viên
+- `DELETE /api/projects/:id/members/:user_id` - Loại bỏ thành viên
 
-### Celery Tasks Not Running
-- Ensure Redis is running
-- Check Celery worker is started
-- Verify broker URL configuration
+### Tasks
+- `GET /api/tasks` - Lấy danh sách tasks (có filter)
+- `POST /api/tasks` - Tạo task mới
+- `GET /api/tasks/:id` - Lấy chi tiết task
+- `PUT /api/tasks/:id` - Cập nhật task
+- `DELETE /api/tasks/:id` - Xóa task
+- `PUT /api/tasks/:id/move` - Di chuyển task (thay đổi status)
+- `GET /api/my-tasks` - Lấy tasks của user hiện tại
 
-## License
+### Notifications
+- `GET /api/notifications` - Lấy danh sách thông báo
+- `PUT /api/notifications/:id/read` - Đánh dấu đã đọc
+- `PUT /api/notifications/read-all` - Đánh dấu tất cả đã đọc
 
-This project is developed for educational purposes.
+## 🎯 Tính Năng Nổi Bật
 
-## Author
+- ✅ **Real-time Updates**: Tất cả thay đổi được cập nhật ngay lập tức qua WebSocket
+- ✅ **Progress Tracking**: Thanh tiến độ dự án tự động cập nhật khi task thay đổi
+- ✅ **Role-Based Access**: Phân quyền Admin/Lead/Member cho từng dự án
+- ✅ **Public/Private Projects**: Kiểm soát quyền xem dự án
+- ✅ **Multi-Assignee**: Một task có thể gán cho nhiều người
+- ✅ **Kanban Board**: Giao diện kéo thả trực quan như Trello/Asana
+- ✅ **Smart Notifications**: Thông báo thông minh cho thành viên liên quan
 
-Project Management Tool - Academic Project
+## 📄 License
 
+Dự án này được phát triển cho mục đích học tập và nghiên cứu.

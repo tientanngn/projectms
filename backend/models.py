@@ -28,12 +28,12 @@ class UserRole(Enum):
 
 class ProjectVisibility(Enum):
     """Project visibility enumeration"""
-    PUBLIC = "public"
-    PRIVATE = "private"
+    PUBLIC = "PUBLIC"
+    PRIVATE = "PRIVATE"
 
 class ProjectMemberRole(Enum):
     """Project member role enumeration"""
-    ADMIN = "admin"  # Highest permission in project
+    ADMIN = "admin"  # Highest permission
     LEAD = "lead"    # Project lead
     MEMBER = "member"  # Regular member
 
@@ -87,7 +87,7 @@ class User(UserMixin, db.Model):
             'name': self.name,
             'avatar': self.avatar,
             'timezone': self.timezone,
-            'role': self.role.value if self.role else None,
+            'role': self.role.value.upper() if self.role else None,  # Always return uppercase
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
 
@@ -116,52 +116,52 @@ class Project(db.Model):
         return ProjectMember.query.filter_by(project_id=self.id, user_id=user_id).first() is not None
     
     def can_view(self, user_id):
-        """Check if user can view this project (public or member)"""
+        """Check if user can view this project"""
         if self.visibility == ProjectVisibility.PUBLIC:
             return True
         return self.is_member(user_id)
     
+    def get_progress(self):
+        """Calculate project progress based on tasks"""
+        total_tasks = self.tasks.count()
+        if total_tasks == 0:
+            return {
+                'total': 0,
+                'completed': 0,
+                'in_progress': 0,
+                'not_started': 0,
+                'completed_percent': 0,
+                'in_progress_percent': 0,
+                'not_started_percent': 0
+            }
+        
+        completed = self.tasks.filter_by(status=TaskStatus.DONE).count()
+        in_progress = self.tasks.filter(
+            Task.status.in_([TaskStatus.IN_PROGRESS, TaskStatus.REVIEW])
+        ).count()
+        not_started = self.tasks.filter_by(status=TaskStatus.TODO).count()
+        
+        return {
+            'total': total_tasks,
+            'completed': completed,
+            'in_progress': in_progress,
+            'not_started': not_started,
+            'completed_percent': round((completed / total_tasks) * 100, 1),
+            'in_progress_percent': round((in_progress / total_tasks) * 100, 1),
+            'not_started_percent': round((not_started / total_tasks) * 100, 1)
+        }
+    
     def get_member_role(self, user_id):
         """Get user's role in this project"""
         if self.created_by == user_id:
-            return ProjectMemberRole.ADMIN  # Creator is admin by default
+            return ProjectMemberRole.ADMIN.value
         member = ProjectMember.query.filter_by(project_id=self.id, user_id=user_id).first()
         if member:
-            return member.role
+            return member.role.value if member.role else ProjectMemberRole.MEMBER.value
         return None
-    
-    def get_progress(self):
-        """Calculate project progress based on task statuses"""
-        all_tasks = self.tasks.all()
-        total = len(all_tasks)
-        if total == 0:
-            return {
-                'total': 0,
-                'done': 0,
-                'in_progress': 0,
-                'todo': 0,
-                'done_percent': 0,
-                'in_progress_percent': 0,
-                'todo_percent': 0
-            }
-        
-        done = sum(1 for t in all_tasks if t.status == TaskStatus.DONE)
-        in_progress = sum(1 for t in all_tasks if t.status in [TaskStatus.IN_PROGRESS, TaskStatus.REVIEW])
-        todo = total - done - in_progress
-        
-        return {
-            'total': total,
-            'done': done,
-            'in_progress': in_progress,
-            'todo': todo,
-            'done_percent': round((done / total) * 100, 1),
-            'in_progress_percent': round((in_progress / total) * 100, 1),
-            'todo_percent': round((todo / total) * 100, 1)
-        }
     
     def to_dict(self):
         """Convert project to dictionary"""
-        progress = self.get_progress()
         return {
             'id': self.id,
             'name': self.name,
@@ -172,7 +172,7 @@ class Project(db.Model):
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
             'task_count': self.tasks.count(),
             'member_count': self.members.count() + 1,  # +1 for creator
-            'progress': progress
+            'progress': self.get_progress()
         }
 
 class Task(db.Model):
@@ -254,11 +254,19 @@ class ProjectMember(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     project_id = db.Column(db.Integer, db.ForeignKey('projects.id'), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    role = db.Column(db.Enum(UserRole), default=UserRole.MEMBER, nullable=False)
+    role = db.Column(db.Enum(ProjectMemberRole), default=ProjectMemberRole.MEMBER, nullable=False)
     joined_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Unique constraint: user can only be member once per project
     __table_args__ = (db.UniqueConstraint('project_id', 'user_id', name='_project_user_uc'),)
+    
+    def has_permission(self, action):
+        """Check if member has permission for an action"""
+        if self.role == ProjectMemberRole.ADMIN:
+            return True
+        if action in ['edit_project', 'delete_project', 'manage_members']:
+            return self.role == ProjectMemberRole.LEAD
+        return True  # Members can view and create tasks
     
     def to_dict(self):
         """Convert project member to dictionary"""
@@ -267,7 +275,7 @@ class ProjectMember(db.Model):
             'project_id': self.project_id,
             'user_id': self.user_id,
             'user': self.user.to_dict() if self.user else None,
-            'role': self.role.value if self.role else None,
+            'role': self.role.value if self.role else 'member',
             'joined_at': self.joined_at.isoformat() if self.joined_at else None
         }
 

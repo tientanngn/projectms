@@ -5,6 +5,7 @@ from models import db, User
 from config import config
 from auth import auth_bp
 from routes import tasks_bp, projects_bp, notifications_bp
+from admin_routes import admin_bp
 from socketio_handlers import socketio
 import os
 
@@ -44,6 +45,7 @@ def create_app(config_name=None):
     app.register_blueprint(tasks_bp)
     app.register_blueprint(projects_bp)
     app.register_blueprint(notifications_bp)
+    app.register_blueprint(admin_bp)
     from routes import activity_bp
     app.register_blueprint(activity_bp)
     
@@ -70,24 +72,9 @@ def create_app(config_name=None):
     def index():
         return send_from_directory(app.static_folder, 'index.html')
     
-    # Handle favicon.ico gracefully
-    @app.route('/favicon.ico')
-    def favicon():
-        from flask import abort
-        # Return 204 No Content instead of 404 to avoid errors
-        return '', 204
-    
     @app.route('/<path:path>')
     def serve_static(path):
-        # Skip favicon.ico (already handled above)
-        if path == 'favicon.ico':
-            return '', 204
-        try:
-            return send_from_directory(app.static_folder, path)
-        except Exception as e:
-            # If file not found, return 404 gracefully
-            from flask import abort
-            abort(404)
+        return send_from_directory(app.static_folder, path)
     
     return app
 

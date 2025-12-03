@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
 """
-Migration script to add new features:
-- Project visibility (public/private)
-- ProjectMember role (admin/lead/member)
-- Progress calculation support
+Database Migration Script v2
+Adds: visibility, project member roles, progress tracking
 """
-
 import sqlite3
 import os
 import sys
 
 def migrate_database():
-    # Get database path
+    """Migrate database to add new features"""
     db_path = os.path.join(os.path.dirname(__file__), 'instance', 'projectms.db')
     
     if not os.path.exists(db_path):
         print(f"Database not found at {db_path}")
         print("Please run the application first to create the database.")
-        return False
+        return
     
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
@@ -27,60 +24,48 @@ def migrate_database():
         cursor.execute("PRAGMA table_info(projects)")
         columns = [col[1] for col in cursor.fetchall()]
         
+        # Add visibility column to projects if not exists
         if 'visibility' not in columns:
-            print("Adding 'visibility' column to projects table...")
-            cursor.execute("ALTER TABLE projects ADD COLUMN visibility VARCHAR(20) DEFAULT 'private'")
-            # Update existing projects to private
-            cursor.execute("UPDATE projects SET visibility = 'private' WHERE visibility IS NULL")
+            print("Adding visibility column to projects table...")
+            cursor.execute("ALTER TABLE projects ADD COLUMN visibility VARCHAR(20) DEFAULT 'PRIVATE'")
+            # Update existing projects to PRIVATE (uppercase)
+            cursor.execute("UPDATE projects SET visibility = 'PRIVATE' WHERE visibility IS NULL")
             print("✓ Added visibility column")
         else:
             print("✓ visibility column already exists")
+            # Fix existing lowercase values to uppercase
+            print("Fixing visibility values (converting lowercase to uppercase)...")
+            cursor.execute("UPDATE projects SET visibility = 'PRIVATE' WHERE visibility = 'private'")
+            cursor.execute("UPDATE projects SET visibility = 'PUBLIC' WHERE visibility = 'public'")
+            print("✓ Fixed visibility values")
         
-        # Check ProjectMember table
+        # Check project_members table
         cursor.execute("PRAGMA table_info(project_members)")
-        columns = [col[1] for col in cursor.fetchall()]
+        member_columns = [col[1] for col in cursor.fetchall()]
         
-        # Note: SQLite doesn't support ALTER COLUMN, so we need to recreate the table
-        # But first check if role column exists and what type it is
-        role_col = None
-        for col in columns:
-            if col[1] == 'role':
-                role_col = col
-                break
-        
-        if role_col:
-            print("✓ role column already exists")
-            # Update role values if needed (from UserRole to ProjectMemberRole)
-            # admin -> admin, project-manager -> lead, member -> member
-            try:
-                cursor.execute("UPDATE project_members SET role = 'lead' WHERE role = 'project-manager'")
-                print("✓ Updated role values in project_members (project-manager -> lead)")
-            except:
-                pass  # Ignore if no project-manager roles exist
+        # Update role column to use ProjectMemberRole enum values
+        if 'role' in member_columns:
+            print("Updating project_members role values...")
+            # Map old UserRole values to new ProjectMemberRole values
+            cursor.execute("UPDATE project_members SET role = 'member' WHERE role = 'member' OR role IS NULL")
+            cursor.execute("UPDATE project_members SET role = 'lead' WHERE role = 'project-manager'")
+            cursor.execute("UPDATE project_members SET role = 'admin' WHERE role = 'admin'")
+            print("✓ Updated role values")
         else:
-            print("Adding 'role' column to project_members table...")
-            try:
-                cursor.execute("ALTER TABLE project_members ADD COLUMN role VARCHAR(20) DEFAULT 'member'")
-                cursor.execute("UPDATE project_members SET role = 'member' WHERE role IS NULL")
-                print("✓ Added role column")
-            except sqlite3.OperationalError as e:
-                if 'duplicate column' in str(e).lower():
-                    print("✓ role column already exists (skipped)")
-                else:
-                    raise
+            print("Adding role column to project_members table...")
+            cursor.execute("ALTER TABLE project_members ADD COLUMN role VARCHAR(20) DEFAULT 'member'")
+            print("✓ Added role column")
         
         conn.commit()
         print("\n✅ Migration completed successfully!")
-        return True
         
     except Exception as e:
         conn.rollback()
         print(f"\n❌ Migration failed: {e}")
-        return False
+        sys.exit(1)
     finally:
         conn.close()
 
 if __name__ == '__main__':
-    success = migrate_database()
-    sys.exit(0 if success else 1)
+    migrate_database()
 

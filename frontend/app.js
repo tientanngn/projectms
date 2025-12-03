@@ -56,7 +56,7 @@ function setupEventListeners() {
 function showAuthUI() {
     const authSection = document.getElementById('authSection');
     if (authSection) {
-        authSection.style.display = 'flex'; // Use flex to maintain centering
+        authSection.style.display = 'block';
     }
     hideAllSections();
 }
@@ -64,7 +64,31 @@ function showAuthUI() {
 // Show authenticated UI
 function showAuthenticatedUI() {
     document.getElementById('authSection').style.display = 'none';
-    document.getElementById('userInfo').textContent = `Welcome, ${currentUser.username}`;
+    
+    // Show/hide admin menu based on role
+    const adminNavItem = document.getElementById('adminNavItem');
+    const isAdmin = currentUser && (currentUser.role === 'ADMIN' || currentUser.role === 'admin' || currentUser.role?.toUpperCase() === 'ADMIN');
+    if (adminNavItem) {
+        if (isAdmin) {
+            adminNavItem.style.display = 'block';
+        } else {
+            adminNavItem.style.display = 'none';
+        }
+    }
+    
+    // Show/hide admin management item in user dropdown
+    const adminManagementItem = document.getElementById('adminManagementItem');
+    if (adminManagementItem) {
+        if (isAdmin) {
+            adminManagementItem.style.display = 'block';
+        } else {
+            adminManagementItem.style.display = 'none';
+        }
+    }
+    
+    // Debug log
+    console.log('[DEBUG] Current user role:', currentUser?.role, 'Is Admin:', isAdmin);
+    
     showDashboard();
 }
 
@@ -174,11 +198,20 @@ function initializeSocketIO() {
         if (data.type === 'task_created' || data.type === 'task_updated' || data.type === 'status_changed' || data.type === 'task_moved') {
             // Reload current view
             if (currentProjectId && document.getElementById('projectBoardSection').style.display !== 'none') {
+                // If we have progress data, update it immediately
+                if (data.progress) {
+                    updateProjectProgress(data.progress);
+                }
                 loadProjectBoard(currentProjectId);
             } else {
                 loadMyTasks();
             }
             loadDashboard();
+            
+            // Reload notifications for status changes
+            if (data.type === 'status_changed' || data.type === 'task_moved') {
+                loadNotifications();
+            }
         } else if (data.type === 'task_deleted') {
             if (currentProjectId && document.getElementById('projectBoardSection').style.display !== 'none') {
                 loadProjectBoard(currentProjectId);
@@ -196,16 +229,34 @@ function initializeSocketIO() {
     socket.on('project_update', (data) => {
         console.log('Project update received:', data);
         if (currentProjectId && data.project_id === currentProjectId) {
-            if (data.type === 'task_moved' || data.type === 'task_created' || data.type === 'task_updated') {
+            if (data.type === 'task_moved' || data.type === 'task_created' || data.type === 'task_updated' || data.type === 'project_updated') {
+                // ========== MODULE 1: Update progress bar immediately ==========
+                if (data.progress) {
+                    console.log('Updating progress from project_update:', data.progress);
+                    updateProjectProgress(data.progress);
+                }
+                // Reload board to sync task positions
                 loadProjectBoard(currentProjectId);
             }
+        }
+        // ========== MODULE 2: Reload notifications when task status changes ==========
+        if (data.type === 'task_moved') {
+            console.log('Task moved, reloading notifications');
+            loadNotifications();
         }
     });
     
     socket.on('notification', (data) => {
-        console.log('Notification received:', data);
+        console.log('[DEBUG] Notification received via WebSocket:', data);
         showRealTimeIndicator('New notification!');
+        
+        // Reload notifications immediately
         loadNotifications();
+        
+        // Show toast notification if available
+        if (data.message) {
+            showMessage(data.message, 'info');
+        }
     });
     
     socket.on('disconnect', () => {
@@ -276,21 +327,294 @@ function showProjectDashboard(projectId) {
     loadProjectDashboard(projectId);
 }
 
+// ==================== PROFILE FUNCTIONS ====================
+
+function showProfile() {
+    hideAllSections();
+    const section = document.getElementById('profileSection');
+    if (section) {
+        section.style.display = 'block';
+        loadProfile();
+    }
+    updateActiveNav('profile');
+}
+
+async function loadProfile() {
+    try {
+        const response = await fetch(`${API_BASE}/profile`, {
+            credentials: 'include'
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            const user = data.user;
+            
+            document.getElementById('profileUsername').value = user.username || '';
+            document.getElementById('profileEmail').value = user.email || '';
+            document.getElementById('profileName').value = user.name || '';
+            document.getElementById('profileAvatar').value = user.avatar || '';
+            document.getElementById('profileTimezone').value = user.timezone || 'UTC';
+            document.getElementById('profileRole').value = user.role || 'MEMBER';
+        }
+    } catch (error) {
+        console.error('Error loading profile:', error);
+        showMessage('Error loading profile', 'danger');
+    }
+}
+
+async function updateProfile() {
+    try {
+        const name = document.getElementById('profileName').value;
+        const avatar = document.getElementById('profileAvatar').value;
+        const timezone = document.getElementById('profileTimezone').value;
+        
+        const response = await fetch(`${API_BASE}/profile`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ name, avatar, timezone })
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            currentUser = data.user;
+            showMessage('Profile updated successfully!', 'success');
+            showAuthenticatedUI();
+        } else {
+            const errorData = await response.json();
+            showMessage(errorData.error || 'Failed to update profile', 'danger');
+        }
+    } catch (error) {
+        console.error('Error updating profile:', error);
+        showMessage('Connection error', 'danger');
+    }
+}
+
+// ==================== USER MANAGEMENT FUNCTIONS (ADMIN ONLY) ====================
+
+function showUserManagement() {
+    hideAllSections();
+    const section = document.getElementById('userManagementSection');
+    if (section) {
+        section.style.display = 'block';
+        loadUsers();
+    }
+    updateActiveNav('userManagement');
+}
+
+async function loadUsers() {
+    try {
+        const response = await fetch(`${API_BASE}/admin/users`, {
+            credentials: 'include'
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            displayUsers(data.users || []);
+        } else if (response.status === 403) {
+            showMessage('Yêu cầu quyền quản trị viên', 'danger');
+            showDashboard();
+        } else {
+            showMessage('Lỗi khi tải danh sách người dùng', 'danger');
+        }
+    } catch (error) {
+        console.error('Error loading users:', error);
+        showMessage('Lỗi kết nối', 'danger');
+    }
+}
+
+function displayUsers(users) {
+    const tbody = document.getElementById('usersTableBody');
+    if (!tbody) return;
+    
+    if (users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Không có tài khoản nào</td></tr>';
+        return;
+    }
+    
+    const roleLabels = {
+        'ADMIN': 'Quản trị viên',
+        'PROJECT_MANAGER': 'Quản lý dự án',
+        'MEMBER': 'Thành viên'
+    };
+    
+    tbody.innerHTML = users.map(user => `
+        <tr>
+            <td>${user.id}</td>
+            <td><strong>${escapeHtml(user.username)}</strong></td>
+            <td>${escapeHtml(user.email)}</td>
+            <td>${escapeHtml(user.name || '-')}</td>
+            <td>
+                <span class="badge bg-${user.role === 'ADMIN' ? 'danger' : user.role === 'PROJECT_MANAGER' ? 'warning' : 'info'}">
+                    ${roleLabels[user.role] || user.role || 'MEMBER'}
+                </span>
+            </td>
+            <td>
+                <span class="badge bg-${user.is_active !== false ? 'success' : 'secondary'}">
+                    ${user.is_active !== false ? 'Hoạt động' : 'Không hoạt động'}
+                </span>
+            </td>
+            <td>
+                <button class="btn btn-sm btn-primary" onclick="editUser(${user.id})" title="Chỉnh sửa">
+                    <i class="bi bi-pencil"></i> Sửa
+                </button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function showCreateUserModal() {
+    document.getElementById('createUserForm').reset();
+    const modal = new bootstrap.Modal(document.getElementById('createUserModal'));
+    modal.show();
+}
+
+async function createUser() {
+    try {
+        const username = document.getElementById('newUserUsername').value;
+        const email = document.getElementById('newUserEmail').value;
+        const password = document.getElementById('newUserPassword').value;
+        const name = document.getElementById('newUserName').value;
+        const role = document.getElementById('newUserRole').value;
+        
+        const response = await fetch(`${API_BASE}/admin/users`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ username, email, password, name, role })
+        });
+        
+        if (response.ok) {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('createUserModal'));
+            modal.hide();
+            showMessage('Tạo tài khoản thành công!', 'success');
+            loadUsers();
+        } else {
+            const errorData = await response.json();
+            showMessage(errorData.error || 'Không thể tạo tài khoản', 'danger');
+        }
+    } catch (error) {
+        console.error('Error creating user:', error);
+        showMessage('Lỗi kết nối', 'danger');
+    }
+}
+
+async function editUser(userId) {
+    try {
+        const response = await fetch(`${API_BASE}/admin/users/${userId}`, {
+            credentials: 'include'
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            const user = data.user;
+            
+            document.getElementById('editUserId').value = user.id;
+            document.getElementById('editUserUsername').value = user.username || '';
+            document.getElementById('editUserEmail').value = user.email || '';
+            document.getElementById('editUserPassword').value = '';
+            document.getElementById('editUserName').value = user.name || '';
+            document.getElementById('editUserRole').value = user.role || 'MEMBER';
+            document.getElementById('editUserActive').checked = user.is_active !== false;
+            
+            const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
+            modal.show();
+        } else {
+            showMessage('Lỗi khi tải thông tin người dùng', 'danger');
+        }
+    } catch (error) {
+        console.error('Error loading user:', error);
+        showMessage('Lỗi kết nối', 'danger');
+    }
+}
+
+async function updateUser() {
+    try {
+        const userId = parseInt(document.getElementById('editUserId').value);
+        const username = document.getElementById('editUserUsername').value;
+        const email = document.getElementById('editUserEmail').value;
+        const password = document.getElementById('editUserPassword').value;
+        const name = document.getElementById('editUserName').value;
+        const role = document.getElementById('editUserRole').value;
+        const is_active = document.getElementById('editUserActive').checked;
+        
+        const updateData = { username, email, name, role, is_active };
+        if (password) {
+            updateData.password = password;
+        }
+        
+        const response = await fetch(`${API_BASE}/admin/users/${userId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(updateData)
+        });
+        
+        if (response.ok) {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editUserModal'));
+            modal.hide();
+            showMessage('Cập nhật tài khoản thành công!', 'success');
+            loadUsers();
+        } else {
+            const errorData = await response.json();
+            showMessage(errorData.error || 'Không thể cập nhật tài khoản', 'danger');
+        }
+    } catch (error) {
+        console.error('Error updating user:', error);
+        showMessage('Connection error', 'danger');
+    }
+}
+
+async function deleteUser() {
+    if (!confirm('Bạn có chắc chắn muốn xóa tài khoản này? Hành động này không thể hoàn tác.')) {
+        return;
+    }
+    
+    try {
+        const userId = parseInt(document.getElementById('editUserId').value);
+        
+        const response = await fetch(`${API_BASE}/admin/users/${userId}`, {
+            method: 'DELETE',
+            credentials: 'include'
+        });
+        
+        if (response.ok) {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editUserModal'));
+            modal.hide();
+            showMessage('Xóa tài khoản thành công!', 'success');
+            loadUsers();
+        } else {
+            const errorData = await response.json();
+            showMessage(errorData.error || 'Không thể xóa tài khoản', 'danger');
+        }
+    } catch (error) {
+        console.error('Error deleting user:', error);
+        showMessage('Lỗi kết nối', 'danger');
+    }
+}
+
+function updateActiveNav(activeSection) {
+    // Remove active class from all nav links
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.classList.remove('active');
+    });
+}
+
 function hideAllSections() {
-    // Safely hide all sections (check if element exists first)
     const sections = [
         'dashboardSection',
         'projectsSection',
         'myTasksSection',
         'projectBoardSection',
         'projectDashboardSection',
-        'tasksSection' // Legacy section, might still exist
+        'profileSection',
+        'userManagementSection'
     ];
     
     sections.forEach(sectionId => {
-        const element = document.getElementById(sectionId);
-        if (element) {
-            element.style.display = 'none';
+        const section = document.getElementById(sectionId);
+        if (section) {
+            section.style.display = 'none';
         }
     });
 }
@@ -634,11 +958,27 @@ async function loadProjects() {
         
         if (response.ok) {
             const data = await response.json();
-            currentProjects = data.projects;
+            currentProjects = data.projects || [];
+            console.log('Loaded projects:', currentProjects.length, currentProjects);
             displayProjects(currentProjects);
+        } else {
+            const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+            console.error('Error loading projects:', response.status, errorData);
+            showMessage(errorData.error || 'Error loading projects', 'danger');
+            // Show empty state
+            const container = document.getElementById('projectsList');
+            if (container) {
+                container.innerHTML = '<div class="col-12"><div class="alert alert-warning">Error loading projects. Please refresh the page.</div></div>';
+            }
         }
     } catch (error) {
         console.error('Error loading projects:', error);
+        showMessage('Connection error', 'danger');
+        // Show empty state
+        const container = document.getElementById('projectsList');
+        if (container) {
+            container.innerHTML = '<div class="col-12"><div class="alert alert-danger">Connection error. Please check if the server is running.</div></div>';
+        }
     }
 }
 
@@ -780,10 +1120,13 @@ async function loadNotifications() {
         
         if (response.ok) {
             const data = await response.json();
-            displayNotifications(data.notifications);
+            console.log('[DEBUG] Loaded notifications:', data.notifications?.length || 0);
+            displayNotifications(data.notifications || []);
+        } else {
+            console.error('[DEBUG] Failed to load notifications:', response.status);
         }
     } catch (error) {
-        console.error('Error loading notifications:', error);
+        console.error('[DEBUG] Error loading notifications:', error);
     }
 }
 
@@ -950,6 +1293,84 @@ function displayKanbanBoard(tasks) {
     document.getElementById('todoCount').textContent = counts.todo || 0;
     document.getElementById('inProgressCount').textContent = counts.in_progress || 0;
     document.getElementById('doneCount').textContent = counts.done || 0;
+    
+    // Calculate and update progress from task counts
+    const total = tasks.length;
+    if (total > 0) {
+        const progress = {
+            total: total,
+            completed: counts.done,
+            in_progress: counts.in_progress,
+            not_started: counts.todo,
+            completed_percent: Math.round((counts.done / total) * 100 * 10) / 10,
+            in_progress_percent: Math.round((counts.in_progress / total) * 100 * 10) / 10,
+            not_started_percent: Math.round((counts.todo / total) * 100 * 10) / 10
+        };
+        updateProjectProgress(progress);
+    } else {
+        // Reset progress if no tasks
+        updateProjectProgress({
+            total: 0,
+            completed: 0,
+            in_progress: 0,
+            not_started: 0,
+            completed_percent: 0,
+            in_progress_percent: 0,
+            not_started_percent: 0
+        });
+    }
+}
+
+// ========== MODULE: Update Project Progress Bar ==========
+function updateProjectProgress(progress) {
+    if (!progress) {
+        console.warn('No progress data provided');
+        return;
+    }
+    
+    const progressCompleted = document.getElementById('progressCompleted');
+    const progressInProgress = document.getElementById('progressInProgress');
+    const progressNotStarted = document.getElementById('progressNotStarted');
+    const progressCompletedText = document.getElementById('progressCompletedText');
+    const progressInProgressText = document.getElementById('progressInProgressText');
+    const progressNotStartedText = document.getElementById('progressNotStartedText');
+    const progressStats = document.getElementById('progressStats');
+    
+    if (!progressCompleted || !progressInProgress || !progressNotStarted) {
+        console.warn('Progress bar elements not found');
+        return;
+    }
+    
+    // Update progress bars
+    progressCompleted.style.width = `${progress.completed_percent}%`;
+    progressInProgress.style.width = `${progress.in_progress_percent}%`;
+    progressNotStarted.style.width = `${progress.not_started_percent}%`;
+    
+    // Update text labels
+    if (progress.completed_percent > 0) {
+        progressCompletedText.textContent = `${progress.completed_percent}% Completed`;
+    } else {
+        progressCompletedText.textContent = '';
+    }
+    
+    if (progress.in_progress_percent > 0) {
+        progressInProgressText.textContent = `${progress.in_progress_percent}% In Progress`;
+    } else {
+        progressInProgressText.textContent = '';
+    }
+    
+    if (progress.not_started_percent > 0) {
+        progressNotStartedText.textContent = `${progress.not_started_percent}% Not Started`;
+    } else {
+        progressNotStartedText.textContent = '';
+    }
+    
+    // Update stats text
+    if (progressStats) {
+        progressStats.textContent = `Total: ${progress.total} | Completed: ${progress.completed} | In Progress: ${progress.in_progress} | Not Started: ${progress.not_started}`;
+    }
+    
+    console.log('Progress updated:', progress);
 }
 
 function createKanbanTaskCard(task) {
@@ -1077,18 +1498,32 @@ async function moveTaskStatus(taskId, newStatus) {
             body: JSON.stringify({ status: newStatus })
         });
         
-        if (!response.ok) {
+        if (response.ok) {
             const data = await response.json();
-            showMessage(data.error || 'Failed to move task', 'danger');
-            // Reload board on error
+            
+            // ========== MODULE 1: Update progress bar immediately ==========
+            if (data.progress) {
+                updateProjectProgress(data.progress);
+            }
+            
+            // ========== MODULE 2: Reload notifications ==========
+            loadNotifications();
+            
+            // Show success message
+            const statusText = newStatus.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+            showMessage(`Task moved to ${statusText}`, 'success');
+        } else {
+            const errorData = await response.json();
+            showMessage(errorData.error || 'Failed to move task', 'danger');
+            // Reload board on error to revert visual change
             if (currentProjectId) {
                 loadProjectBoard(currentProjectId);
             }
         }
     } catch (error) {
         console.error('Error moving task:', error);
-        showMessage('Error moving task', 'danger');
-        // Reload board on error
+        showMessage('Connection error', 'danger');
+        // Reload board on error to revert visual change
         if (currentProjectId) {
             loadProjectBoard(currentProjectId);
         }
@@ -1287,36 +1722,17 @@ async function loadProjectDashboard(projectId) {
         });
         if (projectResponse.ok) {
             const projectData = await projectResponse.json();
-            const project = projectData.project;
-            const titleEl = document.getElementById('projectDashboardTitle');
-            const descEl = document.getElementById('projectDashboardDescription');
-            if (titleEl) titleEl.textContent = project.name;
-            if (descEl) {
-                descEl.textContent = project.description || '';
-                // Add visibility badge
-                if (project.visibility) {
-                    const visibilityBadge = project.visibility === 'public' 
-                        ? '<span class="badge bg-success ms-2">Public</span>'
-                        : '<span class="badge bg-secondary ms-2">Private</span>';
-                    descEl.innerHTML = (project.description || '') + visibilityBadge;
-                }
-            }
+            document.getElementById('projectDashboardTitle').textContent = projectData.project.name;
+            document.getElementById('projectDashboardDescription').textContent = projectData.project.description || '';
         }
         
-        // Load stats (includes progress)
+        // Load stats
         const statsResponse = await fetch(`${API_BASE}/projects/${projectId}/stats`, {
             credentials: 'include'
         });
         
         if (statsResponse.ok) {
             const data = await statsResponse.json();
-            // Include progress from project if available
-            if (projectResponse.ok) {
-                const projectData = await projectResponse.json();
-                if (projectData.project.progress) {
-                    data.stats.progress = projectData.project.progress;
-                }
-            }
             displayProjectStats(data.stats);
         }
     } catch (error) {
@@ -1327,64 +1743,7 @@ async function loadProjectDashboard(projectId) {
 
 function displayProjectStats(stats) {
     const container = document.getElementById('projectStats');
-    
-    // Get progress from stats or calculate
-    const progress = stats.progress || {
-        total: stats.total_tasks || 0,
-        done: stats.completed || 0,
-        in_progress: stats.in_progress || 0,
-        todo: (stats.total_tasks || 0) - (stats.completed || 0) - (stats.in_progress || 0),
-        done_percent: 0,
-        in_progress_percent: 0,
-        todo_percent: 0
-    };
-    
-    if (progress.total > 0) {
-        progress.done_percent = Math.round((progress.done / progress.total) * 100);
-        progress.in_progress_percent = Math.round((progress.in_progress / progress.total) * 100);
-        progress.todo_percent = Math.round((progress.todo / progress.total) * 100);
-    }
-    
     container.innerHTML = `
-        <!-- Progress Bar -->
-        <div class="col-12 mb-4">
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title mb-3">Project Progress</h5>
-                    <div class="progress mb-2" style="height: 30px;">
-                        <div class="progress-bar bg-success" role="progressbar" 
-                             style="width: ${progress.done_percent}%" 
-                             aria-valuenow="${progress.done_percent}" 
-                             aria-valuemin="0" 
-                             aria-valuemax="100">
-                            ${progress.done_percent}% Done
-                        </div>
-                        <div class="progress-bar bg-warning" role="progressbar" 
-                             style="width: ${progress.in_progress_percent}%" 
-                             aria-valuenow="${progress.in_progress_percent}" 
-                             aria-valuemin="0" 
-                             aria-valuemax="100">
-                            ${progress.in_progress_percent}% In Progress
-                        </div>
-                        <div class="progress-bar bg-secondary" role="progressbar" 
-                             style="width: ${progress.todo_percent}%" 
-                             aria-valuenow="${progress.todo_percent}" 
-                             aria-valuemin="0" 
-                             aria-valuemax="100">
-                            ${progress.todo_percent}% To Do
-                        </div>
-                    </div>
-                    <div class="d-flex justify-content-between small text-muted mt-2">
-                        <span><i class="bi bi-check-circle text-success"></i> ${progress.done} Done</span>
-                        <span><i class="bi bi-arrow-repeat text-warning"></i> ${progress.in_progress} In Progress</span>
-                        <span><i class="bi bi-circle text-secondary"></i> ${progress.todo} To Do</span>
-                        <span><strong>Total: ${progress.total} tasks</strong></span>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Stats Cards -->
         <div class="col-md-3">
             <div class="card text-white bg-info">
                 <div class="card-body">

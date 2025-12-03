@@ -11,53 +11,6 @@
 body {
     background-color: #f8f9fa;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-}
-
-#mainContent {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: calc(100vh - 80px);
-    padding: 20px;
-}
-
-#authSection {
-    width: 100% !important;
-    min-height: calc(100vh - 80px) !important;
-    display: flex !important; /* Force flex display */
-    align-items: center !important;
-    justify-content: center !important;
-    margin: 0 !important;
-    padding: 20px !important;
-    position: relative;
-}
-
-/* Override Bootstrap row styles for authSection */
-#authSection.row {
-    display: flex !important;
-    flex-wrap: wrap;
-    margin-right: 0 !important;
-    margin-left: 0 !important;
-    justify-content: center !important;
-    align-items: center !important;
-}
-
-#authSection .row {
-    width: 100%;
-    max-width: 500px;
-    margin: 0 auto !important;
-    display: flex !important;
-    justify-content: center !important;
-}
-
-#authSection .card {
-    width: 100%;
-    margin: 0 auto;
-    max-width: 500px;
 }
 
 .navbar-brand {

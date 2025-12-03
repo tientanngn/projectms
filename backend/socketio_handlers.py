@@ -72,15 +72,22 @@ def handle_leave_project(data):
 def emit_task_update(user_id, data):
     """Emit task update to a specific user"""
     user_room = f'user_{user_id}'
-    socketio.emit('task_update', data, room=user_room)
+    print(f"[DEBUG] Emitting task_update to room {user_room}")
+    socketio.emit('task_update', data, room=user_room, namespace='/')
 
 def emit_project_update(project_id, data):
     """Emit project update to all users in project room"""
     project_room = f'project_{project_id}'
-    socketio.emit('project_update', data, room=project_room)
+    print(f"[DEBUG] Emitting project_update to room {project_room}, type: {data.get('type', 'unknown')}")
+    socketio.emit('project_update', data, room=project_room, namespace='/')
 
 def emit_notification(user_id, notification_data):
     """Emit notification to a specific user"""
     user_room = f'user_{user_id}'
-    socketio.emit('notification', notification_data, room=user_room)
+    print(f"[DEBUG] Emitting notification to room {user_room}: {notification_data.get('message', 'No message')}")
+    try:
+        socketio.emit('notification', notification_data, room=user_room, namespace='/')
+        print(f"[DEBUG] Notification emitted successfully to {user_room}")
+    except Exception as e:
+        print(f"[ERROR] Failed to emit notification to {user_room}: {e}")
 
