@@ -1,0 +1,485 @@
+/* Custom Styles for Project Management Tool */
+
+:root {
+    --primary-color: #0d6efd;
+    --success-color: #198754;
+    --warning-color: #ffc107;
+    --danger-color: #dc3545;
+    --info-color: #0dcaf0;
+}
+
+body {
+    background-color: #f8f9fa;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+#mainContent {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 80px);
+    padding: 20px;
+}
+
+#authSection {
+    width: 100% !important;
+    min-height: calc(100vh - 80px) !important;
+    display: flex !important; /* Force flex display */
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    position: relative;
+}
+
+/* Override Bootstrap row styles for authSection */
+#authSection.row {
+    display: flex !important;
+    flex-wrap: wrap;
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+    justify-content: center !important;
+    align-items: center !important;
+}
+
+#authSection .row {
+    width: 100%;
+    max-width: 500px;
+    margin: 0 auto !important;
+    display: flex !important;
+    justify-content: center !important;
+}
+
+#authSection .card {
+    width: 100%;
+    margin: 0 auto;
+    max-width: 500px;
+}
+
+.navbar-brand {
+    font-weight: bold;
+    font-size: 1.5rem;
+}
+
+.card {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.task-card {
+    margin-bottom: 1rem;
+    cursor: pointer;
+}
+
+.task-card:hover {
+    border-color: var(--primary-color);
+}
+
+.task-status-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.status-todo {
+    background-color: #6c757d;
+    color: white;
+}
+
+.status-in_progress {
+    background-color: var(--warning-color);
+    color: black;
+}
+
+.status-review {
+    background-color: var(--info-color);
+    color: black;
+}
+
+.status-done {
+    background-color: var(--success-color);
+    color: white;
+}
+
+.priority-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.priority-low {
+    background-color: #6c757d;
+    color: white;
+}
+
+.priority-medium {
+    background-color: #0dcaf0;
+    color: black;
+}
+
+.priority-high {
+    background-color: #ffc107;
+    color: black;
+}
+
+.priority-urgent {
+    background-color: #dc3545;
+    color: white;
+}
+
+.due-date-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.due-date-overdue {
+    background-color: var(--danger-color);
+    color: white;
+}
+
+.due-date-soon {
+    background-color: var(--warning-color);
+    color: black;
+}
+
+.due-date-normal {
+    background-color: #6c757d;
+    color: white;
+}
+
+.notification-item {
+    padding: 0.75rem;
+    border-bottom: 1px solid #dee2e6;
+    cursor: pointer;
+}
+
+.notification-item:hover {
+    background-color: #f8f9fa;
+}
+
+.notification-item.unread {
+    background-color: #e7f3ff;
+    font-weight: 500;
+}
+
+.notification-item.read {
+    background-color: white;
+    color: #6c757d;
+}
+
+.project-card {
+    margin-bottom: 1.5rem;
+}
+
+.project-card .card-header {
+    background-color: var(--primary-color);
+    color: white;
+    font-weight: bold;
+}
+
+.stat-card {
+    text-align: center;
+}
+
+.stat-card h2 {
+    margin: 0;
+    font-size: 2.5rem;
+    font-weight: bold;
+}
+
+.modal-content {
+    border-radius: 10px;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+}
+
+.btn {
+    border-radius: 5px;
+    font-weight: 500;
+}
+
+.alert {
+    border-radius: 5px;
+    border: none;
+}
+
+/* Loading spinner */
+.spinner-border-sm {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* Real-time update indicator */
+.real-time-indicator {
+    position: fixed;
+    top: 70px;
+    right: 20px;
+    z-index: 1050;
+    padding: 0.5rem 1rem;
+    background-color: var(--success-color);
+    color: white;
+    border-radius: 20px;
+    font-size: 0.875rem;
+    display: none;
+    animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+/* Kanban Board Styles */
+.kanban-board {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    padding: 1rem 0;
+    min-height: 600px;
+}
+
+.kanban-column {
+    flex: 1;
+    min-width: 300px;
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.kanban-column-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.kanban-column-header h5 {
+    margin: 0;
+    font-weight: 600;
+}
+
+.kanban-column-body {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 500px;
+    max-height: calc(100vh - 300px);
+}
+
+.kanban-task-card {
+    background: white;
+    border-radius: 8px;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    cursor: grab;
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-left: 4px solid #6c757d;
+    position: relative;
+}
+
+.kanban-task-card:active {
+    cursor: grabbing;
+}
+
+.kanban-task-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.kanban-task-card.dragging {
+    opacity: 0.5;
+    cursor: grabbing;
+}
+
+.kanban-task-card.priority-low {
+    border-left-color: #6c757d;
+}
+
+.kanban-task-card.priority-medium {
+    border-left-color: #0dcaf0;
+}
+
+.kanban-task-card.priority-high {
+    border-left-color: #ffc107;
+}
+
+.kanban-task-card.priority-urgent {
+    border-left-color: #dc3545;
+}
+
+.kanban-task-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    margin-bottom: 0.5rem;
+}
+
+.kanban-task-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin: 0 0 0.5rem 0;
+    flex: 1;
+    color: #212529;
+    line-height: 1.4;
+}
+
+.kanban-task-description {
+    font-size: 0.85rem;
+    color: #6c757d;
+    margin-bottom: 0.5rem;
+    line-height: 1.4;
+    display: flex;
+    align-items: start;
+    gap: 0.25rem;
+}
+
+.kanban-task-description i {
+    margin-top: 0.1rem;
+    flex-shrink: 0;
+}
+
+.kanban-task-labels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
+}
+
+.kanban-task-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+}
+
+.kanban-task-assignees {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.kanban-task-assignee-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: #0d6efd;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 2px solid white;
+    margin-left: -8px;
+    position: relative;
+    z-index: 1;
+}
+
+.kanban-task-assignees {
+    display: flex;
+    align-items: center;
+    margin-left: 8px;
+}
+
+.kanban-task-assignee-avatar:first-child {
+    margin-left: 0;
+}
+
+/* My Tasks Styles */
+.my-task-group {
+    margin-bottom: 2rem;
+}
+
+.my-task-group-header {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.my-task-item {
+    background: white;
+    border-radius: 6px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    border-left: 4px solid #6c757d;
+}
+
+.my-task-item.overdue {
+    border-left-color: #dc3545;
+}
+
+.my-task-item.due-today {
+    border-left-color: #ffc107;
+}
+
+.my-task-item.due-soon {
+    border-left-color: #0dcaf0;
+}
+
+.my-task-item.completed {
+    opacity: 0.7;
+    border-left-color: #198754;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .stat-card h2 {
+        font-size: 2rem;
+    }
+    
+    .task-card {
+        margin-bottom: 1rem;
+    }
+    
+    .kanban-board {
+        flex-direction: column;
+    }
+    
+    .kanban-column {
+        min-width: 100%;
+    }
+}
+
+/* Animation for new tasks */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.task-card.new-task {
+    animation: fadeIn 0.5s ease-out;
+}
+
